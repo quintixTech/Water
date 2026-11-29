@@ -1307,6 +1307,7 @@ const DB_URL = "https://quantixirrigation-default-rtdb.asia-southeast1.firebased
 const STALE_MS = 8000;
 const DRY_VISUAL_MS = 5000;
 const DRY_AUTO_STOP_MS = 5000;
+const FM_OFF_AUTO_STOP_MS = 5000;
 const DRY_STATUS_TIMEOUT_MS = 10000;
 const HISTORY_STORAGE_KEY = "quantix_irrigation_history_v2";
 const SCHED_IDS = ["s1h", "s1m", "s2h", "s2m", "c1", "c2"];
@@ -1335,6 +1336,8 @@ let audioCtx = null;
 
 let dryAutoStopTimer = null;
 let dryAutoStopFired = false;
+let fmOffAutoStopTimer = null;
+let fmOffAutoStopFired = false;
 let lastTargetDonePopupAt = 0;
 
 let manualActive = false;
@@ -2376,7 +2379,7 @@ function addRuntimeDeltaToday(addManSec, addAutoSec) {
 async function pushStopAllCommand(reason = "Manual STOP ALL", isDryStop = false) {
   stopManualPumpSession();
   stopAllEquipmentAnimation(isDryStop);
-  clearDryAutoStopTimer();
+  clearAlertAutoStopTimers();
   try {
     const res = await fetch(`${DB_URL}/control/cmd.json`, {
       method: "PUT",
@@ -2397,6 +2400,20 @@ async function pushStopAllCommand(reason = "Manual STOP ALL", isDryStop = false)
   }
 }
 
+function clearAlertAutoStopTimers() {
+  if (dryAutoStopTimer) {
+    clearTimeout(dryAutoStopTimer);
+    dryAutoStopTimer = null;
+  }
+  dryAutoStopFired = false;
+
+  if (fmOffAutoStopTimer) {
+    clearTimeout(fmOffAutoStopTimer);
+    fmOffAutoStopTimer = null;
+  }
+  fmOffAutoStopFired = false;
+}
+
 function scheduleDryAutoStop5Sec() {
   if (dryAutoStopFired || dryAutoStopTimer) return;
   dryAutoStopTimer = setTimeout(async () => {
@@ -2408,12 +2425,16 @@ function scheduleDryAutoStop5Sec() {
   }, DRY_AUTO_STOP_MS);
 }
 
-function clearDryAutoStopTimer() {
-  if (dryAutoStopTimer) {
-    clearTimeout(dryAutoStopTimer);
-    dryAutoStopTimer = null;
-  }
-  dryAutoStopFired = false;
+function scheduleFmOffAutoStop5Sec() {
+  if (fmOffAutoStopFired || fmOffAutoStopTimer) return;
+  fmOffAutoStopTimer = setTimeout(async () => {
+    fmOffAutoStopTimer = null;
+    if (Date.now() - lastDryServerSeenAt <= DRY_STATUS_TIMEOUT_MS && !fmOffAutoStopFired) {
+      fmOffAutoStopFired = true;
+      await pushStopAllCommand("FM OFF 5s force stop", true);
+      dismissDryPopup();
+    }
+  }, FM_OFF_AUTO_STOP_MS);
 }
 
 function isoDateOffset(daysAgo) {
@@ -2856,7 +2877,11 @@ function handleAlertPopupSeen(alertType = "DRY!") {
   stopManualPumpSession();
   stopAllEquipmentAnimation(true);
   startContinuousDryBeep();
-  if (!isFmOff) scheduleDryAutoStop5Sec();
+  if (isFmOff) {
+    scheduleFmOffAutoStop5Sec();
+  } else {
+    scheduleDryAutoStop5Sec();
+  }
 
   if (!wasAlreadyActive && dryVisualUntil <= now) {
     dryVisualUntil = now + DRY_VISUAL_MS;
@@ -2875,7 +2900,7 @@ function handleAlertPopupSeen(alertType = "DRY!") {
     const card = document.getElementById("dryModalCard");
     if (card) card.classList.remove("done-modal");
     const titleEl = document.getElementById("dryModalTitleText");
-    if (titleEl) titleEl.innerText = isFmOff ? "FM OFF ALERT" : "DRY ALERT";
+    if (titleEl) titleEl.innerText = isFmOff ? "FM OFF WARNING" : "DRY ALERT";
     const iconEl = document.getElementById("dryModalIcon");
     if (iconEl) {
       iconEl.setAttribute("stroke", "#ff5252");
@@ -2892,7 +2917,7 @@ function handleAlertPopupSeen(alertType = "DRY!") {
     const modalText = document.getElementById("dryModalText");
     if (modalText) {
       modalText.innerHTML = isFmOff
-        ? `FM OFF ALERT: Flow meter is OFF in Auto mode (stopped after 1 min).<div class="dry-modal-sub">Auto mode stopped — check flow meter.</div>`
+        ? `Flow meter is OFF and auto watering stopped after 1 min. Force-stopping pump and valves...<div class="dry-modal-sub">Force stop in 5s — pump &amp; valves will stop automatically.</div>`
         : `Pump is dry<div class="dry-modal-sub">Auto STOP ALL in 5 seconds (beep continues)...</div>`;
     }
     document.getElementById("dryModalBackdrop")?.classList.add("show");
@@ -3143,7 +3168,7 @@ async function sendCmd(cmd) {
     if (cmd === "stop") {
       stopManualPumpSession();
       stopAllEquipmentAnimation(false);
-      clearDryAutoStopTimer();
+      clearAlertAutoStopTimers();
       chip.className = "chip";
       chip.innerText = "STOPPED";
       showMsg("STOP ALL sent -> Pump & Valves OFF");
@@ -3227,15 +3252,14 @@ async function fetchStatus() {
     if (isDry || isFmOff) {
       handleAlertPopupSeen(isFmOff ? "FM OFF" : "DRY!");
       if (isFmOff) {
-        clearDryAutoStopTimer();
-        setDiag("FM OFF: Flow meter is OFF in Auto mode (stopped after 1 min).");
+        setDiag("FM OFF: Flow meter is OFF in Auto mode — force-stopping in 5s.");
       }
     } else if (isTargetDone) {
-      clearDryAutoStopTimer();
+      clearAlertAutoStopTimers();
       stopContinuousDryBeep();
       showTargetDoneNotification();
     } else {
-      clearDryAutoStopTimer();
+      clearAlertAutoStopTimers();
       stopContinuousDryBeep();
 
       const serverSaysManual = Boolean(d.manual || d.man || /man/i.test(st));
