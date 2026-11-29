@@ -3188,27 +3188,45 @@ async function fetchStatus() {
         startManualPumpSession(manSub);
       } else {
         const hasPumpField = d.pump !== undefined || d.p !== undefined || d.watering !== undefined;
-        const hasZ1Field = d.v1 !== undefined || d.z1Valve !== undefined || d.z1On !== undefined;
-        const hasZ2Field = d.v2 !== undefined || d.z2Valve !== undefined || d.z2On !== undefined;
+        const hasZ1Field = d.v1 !== undefined || d.activeZone1 !== undefined || d.z1Valve !== undefined || d.z1On !== undefined;
+        const hasZ2Field = d.v2 !== undefined || d.activeZone2 !== undefined || d.z2Valve !== undefined || d.z2On !== undefined;
 
         const zoneHint = String(d.zone ?? d.activeZone ?? d.mode ?? st ?? "").toLowerCase();
-        const inferredZ1 = z1FlowInc || /\bz1\b|zone\s*1|\b1\b/.test(zoneHint);
-        const inferredZ2 = z2FlowInc || /\bz2\b|zone\s*2|\b2\b/.test(zoneHint);
+        const bothFromHint = /both|all/.test(zoneHint);
+        const z1FromHint = bothFromHint || /\bz1\b|zone\s*1/.test(zoneHint);
+        const z2FromHint = bothFromHint || /\bz2\b|zone\s*2/.test(zoneHint);
 
-        if (hasPumpField || hasZ1Field || hasZ2Field) {
-          const pOn = Boolean(d.pump ?? d.p ?? d.watering ?? (stUpper === "RUN" || flowIncreased));
-          const bothZones = /both|all/.test(zoneHint) || (inferredZ1 && inferredZ2);
-          const v1On = Boolean(d.v1 ?? d.z1Valve ?? d.z1On ?? (pOn && (bothZones || inferredZ1 || !inferredZ2)));
-          const v2On = Boolean(d.v2 ?? d.z2Valve ?? d.z2On ?? (pOn && (bothZones || inferredZ2)));
+        const rawV1 = d.v1 ?? d.activeZone1 ?? d.z1Valve ?? d.z1On;
+        const rawV2 = d.v2 ?? d.activeZone2 ?? d.z2Valve ?? d.z2On;
+        const anyWateringActive = Boolean(d.watering || d.pump || d.p || stUpper === "RUN" || serverSaysAuto || flowIncreased);
+
+        if (hasZ1Field || hasZ2Field) {
+          let v1On = rawV1 !== undefined ? Boolean(rawV1) : z1FromHint;
+          let v2On = rawV2 !== undefined ? Boolean(rawV2) : z2FromHint;
+          if (!v1On && !v2On && anyWateringActive) {
+            if (z1FromHint || z2FromHint) {
+              v1On = z1FromHint;
+              v2On = z2FromHint;
+            } else if (z2FlowInc) {
+              v2On = true;
+            } else if (z1FlowInc) {
+              v1On = true;
+            }
+          }
+          const pOn = Boolean((d.pump ?? d.p ?? d.watering ?? anyWateringActive) && (v1On || v2On || flowIncreased));
           setEquipmentState({ pump: pOn, z1: v1On, z2: v2On, dry: false });
-        } else if (stUpper === "RUN" || serverSaysAuto || flowIncreased) {
-          const bothZones = /both|all/.test(zoneHint) || (inferredZ1 && inferredZ2);
-          setEquipmentState({
-            pump: true,
-            z1: bothZones || inferredZ1 || (!inferredZ1 && !inferredZ2),
-            z2: bothZones || inferredZ2,
-            dry: false
-          });
+        } else if (anyWateringActive) {
+          let v1On = z1FromHint;
+          let v2On = z2FromHint;
+          if (!v1On && !v2On) {
+            if (z2FlowInc && !z1FlowInc) v2On = true;
+            else if (z1FlowInc && !z2FlowInc) v1On = true;
+            else if (z1FlowInc && z2FlowInc) { v1On = true; v2On = true; }
+            else { v1On = true; v2On = true; }
+          }
+          setEquipmentState({ pump: true, z1: v1On, z2: v2On, dry: false });
+        } else if (hasPumpField && !d.pump && !d.p && !d.watering) {
+          stopAllEquipmentAnimation(false);
         } else {
           stopAllEquipmentAnimation(false);
         }
