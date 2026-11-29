@@ -581,6 +581,12 @@
     box-shadow:0 16px 40px rgba(0,0,0,.65),0 0 24px rgba(255,82,82,.22);
     animation:popIn .18s ease;
   }
+  .dry-modal.done-modal{
+    background:linear-gradient(165deg,#08261b 0%,var(--card) 45%,var(--card2) 100%);
+    border:1px solid rgba(0,230,118,.65);
+    border-top:3px solid var(--green);
+    box-shadow:0 16px 40px rgba(0,0,0,.65),0 0 24px rgba(0,230,118,.2);
+  }
   @keyframes popIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
   .dry-modal-head{
     display:flex;justify-content:space-between;align-items:center;gap:8px;
@@ -589,6 +595,9 @@
   .dry-modal-title{
     font-size:14px;font-weight:900;color:#ff8a80;letter-spacing:.3px;
     display:flex;align-items:center;gap:6px;
+  }
+  .dry-modal.done-modal .dry-modal-title{
+    color:#69f0ae;
   }
   .dry-modal-body{
     font-size:13px;font-weight:800;color:var(--text);line-height:1.45;margin-bottom:12px;
@@ -601,12 +610,12 @@
 <body>
 <div class="rail-backdrop" onclick="setRailOpen(false)"></div>
 
-<!-- DRY / FM OFF WARNING POPUP -->
+<!-- DRY / FM OFF / TARGET DONE POPUP -->
 <div class="dry-modal-backdrop" id="dryModalBackdrop" onclick="dismissDryPopup()">
-  <div class="dry-modal" onclick="event.stopPropagation()">
+  <div class="dry-modal" id="dryModalCard" onclick="event.stopPropagation()">
     <div class="dry-modal-head">
       <div class="dry-modal-title" id="dryModalHeading">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ff5252" stroke-width="2.3">
+        <svg id="dryModalIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ff5252" stroke-width="2.3">
           <path d="M12 3L2.5 19.5h19L12 3Z" fill="rgba(255,82,82,.18)"/>
           <path d="M12 9v5M12 17h.01" stroke-linecap="round"/>
         </svg>
@@ -618,7 +627,7 @@
       Pump is dry
       <div class="dry-modal-sub">Auto STOP ALL in 5 seconds (beep continues)...</div>
     </div>
-    <button type="button" class="b-red" onclick="dismissDryPopup()">OK / Dismiss</button>
+    <button type="button" class="b-red" id="dryModalBtn" onclick="dismissDryPopup()">OK / Dismiss</button>
   </div>
 </div>
 
@@ -1326,6 +1335,7 @@ let audioCtx = null;
 
 let dryAutoStopTimer = null;
 let dryAutoStopFired = false;
+let lastTargetDonePopupAt = 0;
 
 let manualActive = false;
 let manualModeLabel = "";
@@ -2796,6 +2806,48 @@ function dismissDryPopup() {
   document.getElementById("dryModalBackdrop")?.classList.remove("show");
 }
 
+function showTargetDoneNotification() {
+  const now = Date.now();
+  stopManualPumpSession();
+  stopAllEquipmentAnimation(false);
+  showMsg("TARGET DONE: Target water fulfilled and watering completed.");
+
+  const modeChip = document.getElementById("modeChip");
+  if (modeChip) {
+    modeChip.innerText = "TARGET DONE";
+    modeChip.className = "chip run";
+  }
+
+  if (now - lastTargetDonePopupAt > 25000) {
+    lastTargetDonePopupAt = now;
+    const card = document.getElementById("dryModalCard");
+    const titleEl = document.getElementById("dryModalTitleText");
+    const iconEl = document.getElementById("dryModalIcon");
+    const chipEl = document.getElementById("dryTimerChip");
+    const textEl = document.getElementById("dryModalText");
+    const btnEl = document.getElementById("dryModalBtn");
+
+    if (card) card.classList.add("done-modal");
+    if (titleEl) titleEl.innerText = "TARGET DONE";
+    if (iconEl) {
+      iconEl.setAttribute("stroke", "#00e676");
+      iconEl.innerHTML = `<circle cx="12" cy="12" r="9" fill="rgba(0,230,118,.18)"/><path d="M8.5 12.5l2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    if (chipEl) {
+      chipEl.className = "chip run";
+      chipEl.innerText = "DONE";
+    }
+    if (textEl) {
+      textEl.innerHTML = `Target water fulfilled<div class="dry-modal-sub">Watering completed normally — pump &amp; valves closed.</div>`;
+    }
+    if (btnEl) {
+      btnEl.className = "b-green";
+      btnEl.innerText = "OK";
+    }
+    document.getElementById("dryModalBackdrop")?.classList.add("show");
+  }
+}
+
 function handleAlertPopupSeen(alertType = "DRY!") {
   const isFmOff = alertType === "FM OFF";
   const now = Date.now();
@@ -2820,8 +2872,22 @@ function handleAlertPopupSeen(alertType = "DRY!") {
       modeChip.className = "chip dry";
     }
 
+    const card = document.getElementById("dryModalCard");
+    if (card) card.classList.remove("done-modal");
     const titleEl = document.getElementById("dryModalTitleText");
     if (titleEl) titleEl.innerText = isFmOff ? "FM OFF ALERT" : "DRY ALERT";
+    const iconEl = document.getElementById("dryModalIcon");
+    if (iconEl) {
+      iconEl.setAttribute("stroke", "#ff5252");
+      iconEl.innerHTML = `<path d="M12 3L2.5 19.5h19L12 3Z" fill="rgba(255,82,82,.18)"/><path d="M12 9v5M12 17h.01" stroke-linecap="round"/>`;
+    }
+    const chipEl = document.getElementById("dryTimerChip");
+    if (chipEl) chipEl.className = "chip dry";
+    const btnEl = document.getElementById("dryModalBtn");
+    if (btnEl) {
+      btnEl.className = "b-red";
+      btnEl.innerText = "OK / Dismiss";
+    }
 
     const modalText = document.getElementById("dryModalText");
     if (modalText) {
@@ -3082,6 +3148,7 @@ async function sendCmd(cmd) {
       chip.innerText = "STOPPED";
       showMsg("STOP ALL sent -> Pump & Valves OFF");
     } else if (cmd === "start" || cmd === "z1" || cmd === "z2") {
+      lastTargetDonePopupAt = 0;
       const labelMap = { start: "BOTH", z1: "ZONE 1", z2: "ZONE 2" };
       startManualPumpSession(labelMap[cmd]);
       chip.className = "chip man";
@@ -3154,6 +3221,7 @@ async function fetchStatus() {
     const stUpper = st.toUpperCase();
     const isDry = (stUpper === "DRY!");
     const isFmOff = (stUpper === "FM OFF" || Boolean(d.fmOffAlert));
+    const isTargetDone = (stUpper === "TARGET DONE" || Boolean(d.targetDoneAlert)) && !isDry && !isFmOff;
     const modeChip = document.getElementById("modeChip");
 
     if (isDry || isFmOff) {
@@ -3162,6 +3230,10 @@ async function fetchStatus() {
         clearDryAutoStopTimer();
         setDiag("FM OFF: Flow meter is OFF in Auto mode (stopped after 1 min).");
       }
+    } else if (isTargetDone) {
+      clearDryAutoStopTimer();
+      stopContinuousDryBeep();
+      showTargetDoneNotification();
     } else {
       clearDryAutoStopTimer();
       stopContinuousDryBeep();
