@@ -601,16 +601,16 @@
 <body>
 <div class="rail-backdrop" onclick="setRailOpen(false)"></div>
 
-<!-- DRY WARNING POPUP -->
+<!-- DRY / FM OFF WARNING POPUP -->
 <div class="dry-modal-backdrop" id="dryModalBackdrop" onclick="dismissDryPopup()">
   <div class="dry-modal" onclick="event.stopPropagation()">
     <div class="dry-modal-head">
-      <div class="dry-modal-title">
+      <div class="dry-modal-title" id="dryModalHeading">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ff5252" stroke-width="2.3">
           <path d="M12 3L2.5 19.5h19L12 3Z" fill="rgba(255,82,82,.18)"/>
           <path d="M12 9v5M12 17h.01" stroke-linecap="round"/>
         </svg>
-        <span>DRY ALERT</span>
+        <span id="dryModalTitleText">DRY ALERT</span>
       </div>
       <span class="chip dry" id="dryTimerChip">5s</span>
     </div>
@@ -839,19 +839,15 @@
 
       <div class="anim-stage" id="animStage">
         <svg class="anim-svg" viewBox="0 0 380 164">
-          <!-- Main Pump to Manifold Pipe -->
           <path d="M84 82 L156 82" stroke="#1e3150" stroke-width="8" stroke-linecap="round" fill="none"/>
           <path id="pipeMainFlow" d="M84 82 L156 82" stroke="#00e5ff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0"/>
 
-          <!-- Vertical Manifold Pipe -->
           <path d="M156 42 L156 122" stroke="#1e3150" stroke-width="8" stroke-linecap="round" fill="none"/>
           <path id="pipeManifoldFlow" d="M156 42 L156 122" stroke="#00e5ff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0"/>
 
-          <!-- Zone 1 Branch Pipe (Manifold -> Z1 Valve -> FM1 -> Outlet) -->
           <path d="M156 42 L364 42" stroke="#1e3150" stroke-width="7" stroke-linecap="round" fill="none"/>
           <path id="pipeZ1Flow" d="M156 42 L364 42" stroke="#00e676" stroke-width="3.6" stroke-linecap="round" fill="none" opacity="0"/>
 
-          <!-- Zone 2 Branch Pipe (Manifold -> Z2 Valve -> FM2 -> Outlet) -->
           <path d="M156 122 L364 122" stroke="#1e3150" stroke-width="7" stroke-linecap="round" fill="none"/>
           <path id="pipeZ2Flow" d="M156 122 L364 122" stroke="#e879f9" stroke-width="3.6" stroke-linecap="round" fill="none" opacity="0"/>
 
@@ -869,7 +865,7 @@
           <text x="56" y="20" fill="#cbd5e1" font-size="10" font-weight="900" text-anchor="middle">WATER PUMP</text>
           <text id="pumpSvgLabel" x="56" y="134" fill="#64748b" font-size="9.5" font-weight="900" text-anchor="middle">OFF</text>
 
-          <!-- ZONE 1 SOLENOID VALVE (x=212, y=42) -->
+          <!-- ZONE 1 SOLENOID VALVE -->
           <g id="z1ValveGroup">
             <circle id="z1GlowCircle" cx="212" cy="42" r="19" fill="rgba(0,230,118,.18)" opacity="0"/>
             <rect x="199" y="30" width="26" height="24" rx="6" fill="#0d1729" stroke="#334155" stroke-width="2.5"/>
@@ -880,7 +876,7 @@
           <text x="212" y="12" fill="#00e676" font-size="9" font-weight="900" text-anchor="middle">Z1 VALVE</text>
           <text id="z1SvgLabel" x="212" y="67" fill="#64748b" font-size="8.8" font-weight="900" text-anchor="middle">CLOSED</text>
 
-          <!-- ZONE 1 FLOW METER FM1 (x=298, y=42) -->
+          <!-- ZONE 1 FLOW METER FM1 -->
           <g id="fm1Group">
             <circle id="fm1GlowCircle" cx="298" cy="42" r="19" fill="rgba(56,189,248,.22)" opacity="0"/>
             <rect id="fm1Box" x="283" y="27" width="30" height="30" rx="8" fill="#0d1729" stroke="#334155" stroke-width="2.3"/>
@@ -896,7 +892,7 @@
           <text x="298" y="12" fill="#38bdf8" font-size="9" font-weight="900" text-anchor="middle">FM 1</text>
           <text id="fm1SvgLabel" x="298" y="67" fill="#64748b" font-size="8.8" font-weight="900" text-anchor="middle">OFF</text>
 
-          <!-- ZONE 2 SOLENOID VALVE (x=212, y=122) -->
+          <!-- ZONE 2 SOLENOID VALVE -->
           <g id="z2ValveGroup">
             <circle id="z2GlowCircle" cx="212" cy="122" r="19" fill="rgba(232,121,249,.18)" opacity="0"/>
             <rect x="199" y="110" width="26" height="24" rx="6" fill="#0d1729" stroke="#334155" stroke-width="2.5"/>
@@ -907,7 +903,7 @@
           <text x="212" y="92" fill="#e879f9" font-size="9" font-weight="900" text-anchor="middle">Z2 VALVE</text>
           <text id="z2SvgLabel" x="212" y="147" fill="#64748b" font-size="8.8" font-weight="900" text-anchor="middle">CLOSED</text>
 
-          <!-- ZONE 2 FLOW METER FM2 (x=298, y=122) -->
+          <!-- ZONE 2 FLOW METER FM2 -->
           <g id="fm2Group">
             <circle id="fm2GlowCircle" cx="298" cy="122" r="19" fill="rgba(244,114,182,.22)" opacity="0"/>
             <rect id="fm2Box" x="283" y="107" width="30" height="30" rx="8" fill="#0d1729" stroke="#334155" stroke-width="2.3"/>
@@ -1314,6 +1310,7 @@ const ALL_INPUT_IDS = [...SCHED_IDS, ...BAND_IDS, "wifiSsid", "wifiPass"];
 let lastSeenKey = null;
 let lastSeenAt = 0;
 let justSavedUntil = 0;
+let fmToggleBusy = false;
 let lastSettingsSig = "";
 let rtcDefaultsFilled = false;
 let msgTimer = null;
@@ -1381,12 +1378,12 @@ function renderFmButtons() {
   if (b1) {
     b1.innerText = fm1On ? "FM1: ON" : "FM1: OFF";
     b1.className = "tog-btn lockable-control " + (fm1On ? "tog-on" : "tog-off");
-    b1.disabled = !pageUnlocked.control;
+    b1.disabled = !pageUnlocked.control || fmToggleBusy;
   }
   if (b2) {
     b2.innerText = fm2On ? "FM2: ON" : "FM2: OFF";
     b2.className = "tog-btn lockable-control " + (fm2On ? "tog-on" : "tog-off");
-    b2.disabled = !pageUnlocked.control;
+    b2.disabled = !pageUnlocked.control || fmToggleBusy;
   }
   renderEquipmentAnimation();
 }
@@ -1396,13 +1393,22 @@ async function toggleFlowMeter(zoneNum) {
     showMsg("Control is LOCKED", true);
     return;
   }
+  if (fmToggleBusy) return;
+  fmToggleBusy = true;
+
   const nextVal = zoneNum === 1 ? !latestSettings.fm1 : !latestSettings.fm2;
   const payload = zoneNum === 1 ? { fm1: nextVal } : { fm2: nextVal };
   latestSettings = { ...latestSettings, ...payload };
   renderFmButtons();
-  await patchSettings(payload, zoneNum === 1 ? "fm1ToggleBtn" : "fm2ToggleBtn",
-    `Flow Meter ${zoneNum} ${nextVal ? "ON" : "OFF"}`);
-  applyPageLockState("control");
+  try {
+    await patchSettings(payload, zoneNum === 1 ? "fm1ToggleBtn" : "fm2ToggleBtn",
+      `Flow Meter ${zoneNum} ${nextVal ? "ON" : "OFF"}`);
+  } finally {
+    setTimeout(() => {
+      fmToggleBusy = false;
+      renderFmButtons();
+    }, 350);
+  }
 }
 
 function applyTileLayerToMap() {
@@ -2016,7 +2022,6 @@ function renderEquipmentAnimation() {
     if (stPump) stPump.textContent = dry ? "DRY!" : "OFF";
   }
 
-  // Z1 VALVE (x=212, y=42)
   if (z1Open) {
     if (z1Glow) z1Glow.setAttribute("opacity", "1");
     if (z1Handle) {
@@ -2063,7 +2068,6 @@ function renderEquipmentAnimation() {
     if (stZ1) stZ1.textContent = dry ? "OFF" : "CLOSED";
   }
 
-  // Z2 VALVE (x=212, y=122)
   if (z2Open) {
     if (z2Glow) z2Glow.setAttribute("opacity", "1");
     if (z2Handle) {
@@ -2110,7 +2114,6 @@ function renderEquipmentAnimation() {
     if (stZ2) stZ2.textContent = dry ? "OFF" : "CLOSED";
   }
 
-  // FLOW METER 1 (FM1)
   const fm1Blades = ["fm1Blade1", "fm1Blade2", "fm1Blade3", "fm1Blade4"].map(id => document.getElementById(id));
   if (fm1Spinning) {
     if (fm1Box) {
@@ -2144,7 +2147,6 @@ function renderEquipmentAnimation() {
     if (stFm1) stFm1.textContent = fm1Enabled ? "ON (IDLE)" : "OFF";
   }
 
-  // FLOW METER 2 (FM2)
   const fm2Blades = ["fm2Blade1", "fm2Blade2", "fm2Blade3", "fm2Blade4"].map(id => document.getElementById(id));
   if (fm2Spinning) {
     if (fm2Box) {
@@ -2784,7 +2786,7 @@ function stopDryVisualAfter5Sec() {
   stopAllEquipmentAnimation(false);
 
   const modeChip = document.getElementById("modeChip");
-  if (modeChip && modeChip.innerText === "DRY!") {
+  if (modeChip && (modeChip.innerText === "DRY!" || modeChip.innerText === "FM OFF")) {
     modeChip.innerText = manualActive ? ("MAN: " + manualModeLabel) : "IDLE";
     modeChip.className = manualActive ? "chip man" : "chip";
   }
@@ -2794,16 +2796,17 @@ function dismissDryPopup() {
   document.getElementById("dryModalBackdrop")?.classList.remove("show");
 }
 
-function handleDryStatusSeen() {
+function handleAlertPopupSeen(alertType = "DRY!") {
+  const isFmOff = alertType === "FM OFF";
   const now = Date.now();
-  const wasAlreadyDry = drySoundActive;
+  const wasAlreadyActive = drySoundActive;
   lastDryServerSeenAt = now;
   stopManualPumpSession();
   stopAllEquipmentAnimation(true);
   startContinuousDryBeep();
-  scheduleDryAutoStop5Sec();
+  if (!isFmOff) scheduleDryAutoStop5Sec();
 
-  if (!wasAlreadyDry && dryVisualUntil <= now) {
+  if (!wasAlreadyActive && dryVisualUntil <= now) {
     dryVisualUntil = now + DRY_VISUAL_MS;
     document.body.classList.add("dry-active");
     document.getElementById("cardZ1")?.classList.add("dry-alert");
@@ -2813,13 +2816,18 @@ function handleDryStatusSeen() {
 
     const modeChip = document.getElementById("modeChip");
     if (modeChip) {
-      modeChip.innerText = "DRY!";
+      modeChip.innerText = isFmOff ? "FM OFF" : "DRY!";
       modeChip.className = "chip dry";
     }
 
+    const titleEl = document.getElementById("dryModalTitleText");
+    if (titleEl) titleEl.innerText = isFmOff ? "FM OFF ALERT" : "DRY ALERT";
+
     const modalText = document.getElementById("dryModalText");
     if (modalText) {
-      modalText.innerHTML = `Pump is dry<div class="dry-modal-sub">Auto STOP ALL in 5 seconds (beep continues)...</div>`;
+      modalText.innerHTML = isFmOff
+        ? `FM OFF ALERT: Flow meter is OFF in Auto mode (stopped after 1 min).<div class="dry-modal-sub">Auto mode stopped — check flow meter.</div>`
+        : `Pump is dry<div class="dry-modal-sub">Auto STOP ALL in 5 seconds (beep continues)...</div>`;
     }
     document.getElementById("dryModalBackdrop")?.classList.add("show");
 
@@ -2843,6 +2851,8 @@ function applyPageLockState(key) {
   document.querySelectorAll(`.lockable-${key}`).forEach(el => {
     if (key === "control" && el.classList.contains("cmd-btn")) {
       el.disabled = !unlocked || !isOnline();
+    } else if (key === "control" && el.classList.contains("tog-btn")) {
+      el.disabled = !unlocked || fmToggleBusy;
     } else {
       el.disabled = !unlocked;
     }
@@ -3018,7 +3028,13 @@ function normalizeSettingsObj(src) {
 }
 
 function applySettingsToUi(src, forceFill = false) {
+  const prevFm1 = latestSettings.fm1;
+  const prevFm2 = latestSettings.fm2;
   latestSettings = normalizeSettingsObj(src);
+  if (!forceFill && (Date.now() < justSavedUntil || fmToggleBusy)) {
+    latestSettings.fm1 = prevFm1;
+    latestSettings.fm2 = prevFm2;
+  }
   document.getElementById("savedSchedChip").innerText = formatSchedChip(latestSettings);
   renderFmButtons();
 
@@ -3102,9 +3118,11 @@ async function fetchStatus() {
       lastSeenAt = Date.now();
     }
 
-    if (d.fm1 !== undefined) latestSettings.fm1 = Boolean(d.fm1);
-    if (d.fm2 !== undefined) latestSettings.fm2 = Boolean(d.fm2);
-    renderFmButtons();
+    if (Date.now() > justSavedUntil && !fmToggleBusy) {
+      if (d.fm1 !== undefined) latestSettings.fm1 = Boolean(d.fm1);
+      if (d.fm2 !== undefined) latestSettings.fm2 = Boolean(d.fm2);
+      renderFmButtons();
+    }
 
     const m1 = Math.max(0, Math.min(100, Number(d.m1 ?? 0)));
     const m2 = Math.max(0, Math.min(100, Number(d.m2 ?? 0)));
@@ -3138,18 +3156,12 @@ async function fetchStatus() {
     const isFmOff = (stUpper === "FM OFF" || Boolean(d.fmOffAlert));
     const modeChip = document.getElementById("modeChip");
 
-    if (isDry) {
-      handleDryStatusSeen();
-    } else if (isFmOff) {
-      clearDryAutoStopTimer();
-      stopContinuousDryBeep();
-      stopManualPumpSession();
-      stopAllEquipmentAnimation(false);
-      if (modeChip) {
-        modeChip.innerText = "FM OFF";
-        modeChip.className = "chip dry";
+    if (isDry || isFmOff) {
+      handleAlertPopupSeen(isFmOff ? "FM OFF" : "DRY!");
+      if (isFmOff) {
+        clearDryAutoStopTimer();
+        setDiag("FM OFF: Flow meter is OFF in Auto mode (stopped after 1 min).");
       }
-      setDiag("FM OFF: 8s water reach + 8s no-pulse check exceeded. Auto-stopped.");
     } else {
       clearDryAutoStopTimer();
       stopContinuousDryBeep();
@@ -3163,7 +3175,6 @@ async function fetchStatus() {
         stopManualPumpSession();
         stopAllEquipmentAnimation(false);
       } else if (manualActive) {
-        // Keep manual pump + selected valve(s) open unless server explicitly reports watering=false AFTER grace period
         if (nowMs > manualHoldUntil && d.watering === false && !serverSaysManual) {
           stopManualPumpSession();
           stopAllEquipmentAnimation(false);
