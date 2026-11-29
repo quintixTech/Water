@@ -392,9 +392,12 @@
     border-color:rgba(255,82,82,.65);
     background:linear-gradient(180deg,#200b12 0%,#101827 100%);
   }
-  .anim-svg{width:100%;height:152px;display:block}
+  .anim-svg{width:100%;height:164px;display:block}
   .equip-badges{
     display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;
+  }
+  .equip-badges-fm{
+    display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px;
   }
   .eq-pill{
     background:#09101d;border:1px solid #1b2a44;border-radius:9px;
@@ -408,6 +411,10 @@
   .eq-pill.on-z1 .eq-st{color:var(--green)}
   .eq-pill.on-z2{border-color:rgba(232,121,249,.55);background:rgba(232,121,249,.08)}
   .eq-pill.on-z2 .eq-st{color:var(--mag)}
+  .eq-pill.on-fm1{border-color:rgba(56,189,248,.6);background:rgba(56,189,248,.1)}
+  .eq-pill.on-fm1 .eq-st{color:#38bdf8}
+  .eq-pill.on-fm2{border-color:rgba(244,114,182,.6);background:rgba(244,114,182,.1)}
+  .eq-pill.on-fm2 .eq-st{color:#f472b6}
   .eq-pill.dry-st{border-color:rgba(255,82,82,.6);background:rgba(255,82,82,.12)}
   .eq-pill.dry-st .eq-st{color:#ff8a80}
 
@@ -427,6 +434,11 @@
     transform-box:fill-box;
     transform-origin:center;
     animation:spinImpeller 0.75s linear infinite;
+  }
+  .fm-turbine-spin{
+    transform-box:fill-box;
+    transform-origin:center;
+    animation:spinImpeller 0.55s linear infinite;
   }
   .pump-halo{
     transform-box:fill-box;
@@ -823,54 +835,93 @@
       </div>
     </div>
     <div class="card" id="secControl">
-      <div class="title"><span>Live Pump &amp; Valve Animation</span><span class="chip" id="animStateChip">ALL OFF</span></div>
+      <div class="title"><span>Live Pump, Valve &amp; Flow Meter Animation</span><span class="chip" id="animStateChip">ALL OFF</span></div>
 
       <div class="anim-stage" id="animStage">
-        <svg class="anim-svg" viewBox="0 0 360 152">
-          <path d="M94 76 L185 76" stroke="#1e3150" stroke-width="8" stroke-linecap="round" fill="none"/>
-          <path id="pipeMainFlow" d="M94 76 L185 76" stroke="#00e5ff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0"/>
+        <svg class="anim-svg" viewBox="0 0 380 164">
+          <!-- Main Pump to Manifold Pipe -->
+          <path d="M84 82 L156 82" stroke="#1e3150" stroke-width="8" stroke-linecap="round" fill="none"/>
+          <path id="pipeMainFlow" d="M84 82 L156 82" stroke="#00e5ff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0"/>
 
-          <path d="M185 40 L185 112" stroke="#1e3150" stroke-width="8" stroke-linecap="round" fill="none"/>
-          <path id="pipeManifoldFlow" d="M185 40 L185 112" stroke="#00e5ff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0"/>
+          <!-- Vertical Manifold Pipe -->
+          <path d="M156 42 L156 122" stroke="#1e3150" stroke-width="8" stroke-linecap="round" fill="none"/>
+          <path id="pipeManifoldFlow" d="M156 42 L156 122" stroke="#00e5ff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0"/>
 
-          <path d="M185 40 L238 40 L264 40 L336 40" stroke="#1e3150" stroke-width="7" stroke-linecap="round" fill="none"/>
-          <path id="pipeZ1Flow" d="M185 40 L238 40 L264 40 L336 40" stroke="#00e676" stroke-width="3.6" stroke-linecap="round" fill="none" opacity="0"/>
+          <!-- Zone 1 Branch Pipe (Manifold -> Z1 Valve -> FM1 -> Outlet) -->
+          <path d="M156 42 L364 42" stroke="#1e3150" stroke-width="7" stroke-linecap="round" fill="none"/>
+          <path id="pipeZ1Flow" d="M156 42 L364 42" stroke="#00e676" stroke-width="3.6" stroke-linecap="round" fill="none" opacity="0"/>
 
-          <path d="M185 112 L238 112 L264 112 L336 112" stroke="#1e3150" stroke-width="7" stroke-linecap="round" fill="none"/>
-          <path id="pipeZ2Flow" d="M185 112 L238 112 L264 112 L336 112" stroke="#e879f9" stroke-width="3.6" stroke-linecap="round" fill="none" opacity="0"/>
+          <!-- Zone 2 Branch Pipe (Manifold -> Z2 Valve -> FM2 -> Outlet) -->
+          <path d="M156 122 L364 122" stroke="#1e3150" stroke-width="7" stroke-linecap="round" fill="none"/>
+          <path id="pipeZ2Flow" d="M156 122 L364 122" stroke="#e879f9" stroke-width="3.6" stroke-linecap="round" fill="none" opacity="0"/>
 
-          <circle id="pumpGlowCircle" cx="68" cy="76" r="34" fill="rgba(0,229,255,.16)" opacity="0"/>
-          <rect x="34" y="104" width="68" height="7" rx="3.5" fill="#1e2f4a"/>
-          <circle id="pumpBodyCircle" cx="68" cy="76" r="24" fill="#0d1729" stroke="#334155" stroke-width="3"/>
+          <!-- WATER PUMP -->
+          <circle id="pumpGlowCircle" cx="56" cy="82" r="32" fill="rgba(0,229,255,.16)" opacity="0"/>
+          <rect x="24" y="109" width="64" height="7" rx="3.5" fill="#1e2f4a"/>
+          <circle id="pumpBodyCircle" cx="56" cy="82" r="23" fill="#0d1729" stroke="#334155" stroke-width="3"/>
           <g id="pumpImpellerGroup">
-            <circle cx="68" cy="76" r="6" fill="#060a12" stroke="#64748b" stroke-width="2"/>
-            <line x1="68" y1="58" x2="68" y2="94" stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round"/>
-            <line x1="50" y1="76" x2="86" y2="76" stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round"/>
-            <line x1="55.3" y1="63.3" x2="80.7" y2="88.7" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round"/>
-            <line x1="80.7" y1="63.3" x2="55.3" y2="88.7" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="56" cy="82" r="5.5" fill="#060a12" stroke="#64748b" stroke-width="2"/>
+            <line x1="56" y1="65" x2="56" y2="99" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+            <line x1="39" y1="82" x2="73" y2="82" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+            <line x1="44" y1="70" x2="68" y2="94" stroke="#94a3b8" stroke-width="2.3" stroke-linecap="round"/>
+            <line x1="68" y1="70" x2="44" y2="94" stroke="#94a3b8" stroke-width="2.3" stroke-linecap="round"/>
           </g>
-          <text x="68" y="20" fill="#cbd5e1" font-size="10.5" font-weight="900" text-anchor="middle">WATER PUMP</text>
-          <text id="pumpSvgLabel" x="68" y="130" fill="#64748b" font-size="10" font-weight="900" text-anchor="middle">OFF</text>
+          <text x="56" y="20" fill="#cbd5e1" font-size="10" font-weight="900" text-anchor="middle">WATER PUMP</text>
+          <text id="pumpSvgLabel" x="56" y="134" fill="#64748b" font-size="9.5" font-weight="900" text-anchor="middle">OFF</text>
 
+          <!-- ZONE 1 SOLENOID VALVE (x=212, y=42) -->
           <g id="z1ValveGroup">
-            <circle id="z1GlowCircle" cx="250" cy="40" r="20" fill="rgba(0,230,118,.18)" opacity="0"/>
-            <rect x="237" y="28" width="26" height="24" rx="6" fill="#0d1729" stroke="#334155" stroke-width="2.5"/>
-            <line x1="250" y1="28" x2="250" y2="19" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>
-            <rect id="z1HandleBar" x="241" y="16" width="18" height="4.5" rx="2" fill="#64748b"/>
-            <line id="z1GateLine" x1="250" y1="32" x2="250" y2="48" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+            <circle id="z1GlowCircle" cx="212" cy="42" r="19" fill="rgba(0,230,118,.18)" opacity="0"/>
+            <rect x="199" y="30" width="26" height="24" rx="6" fill="#0d1729" stroke="#334155" stroke-width="2.5"/>
+            <line x1="212" y1="30" x2="212" y2="21" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>
+            <rect id="z1HandleBar" x="203" y="18" width="18" height="4.5" rx="2" fill="#64748b"/>
+            <line id="z1GateLine" x1="212" y1="34" x2="212" y2="50" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
           </g>
-          <text x="298" y="22" fill="#00e676" font-size="10" font-weight="900" text-anchor="middle">Z1 VALVE</text>
-          <text id="z1SvgLabel" x="298" y="58" fill="#64748b" font-size="9.5" font-weight="900" text-anchor="middle">CLOSED</text>
+          <text x="212" y="12" fill="#00e676" font-size="9" font-weight="900" text-anchor="middle">Z1 VALVE</text>
+          <text id="z1SvgLabel" x="212" y="67" fill="#64748b" font-size="8.8" font-weight="900" text-anchor="middle">CLOSED</text>
 
-          <g id="z2ValveGroup">
-            <circle id="z2GlowCircle" cx="250" cy="112" r="20" fill="rgba(232,121,249,.18)" opacity="0"/>
-            <rect x="237" y="100" width="26" height="24" rx="6" fill="#0d1729" stroke="#334155" stroke-width="2.5"/>
-            <line x1="250" y1="100" x2="250" y2="91" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>
-            <rect id="z2HandleBar" x="241" y="88" width="18" height="4.5" rx="2" fill="#64748b"/>
-            <line id="z2GateLine" x1="250" y1="104" x2="250" y2="120" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+          <!-- ZONE 1 FLOW METER FM1 (x=298, y=42) -->
+          <g id="fm1Group">
+            <circle id="fm1GlowCircle" cx="298" cy="42" r="19" fill="rgba(56,189,248,.22)" opacity="0"/>
+            <rect id="fm1Box" x="283" y="27" width="30" height="30" rx="8" fill="#0d1729" stroke="#334155" stroke-width="2.3"/>
+            <circle cx="298" cy="42" r="10.5" fill="#060a12" stroke="#1e3a5f" stroke-width="1.4"/>
+            <g id="fm1RotorGroup">
+              <circle cx="298" cy="42" r="2.2" fill="#38bdf8"/>
+              <line id="fm1Blade1" x1="298" y1="33.5" x2="298" y2="50.5" stroke="#64748b" stroke-width="2.3" stroke-linecap="round"/>
+              <line id="fm1Blade2" x1="289.5" y1="42" x2="306.5" y2="42" stroke="#64748b" stroke-width="2.3" stroke-linecap="round"/>
+              <line id="fm1Blade3" x1="292" y1="36" x2="304" y2="48" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+              <line id="fm1Blade4" x1="304" y1="36" x2="292" y2="48" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+            </g>
           </g>
-          <text x="298" y="94" fill="#e879f9" font-size="10" font-weight="900" text-anchor="middle">Z2 VALVE</text>
-          <text id="z2SvgLabel" x="298" y="130" fill="#64748b" font-size="9.5" font-weight="900" text-anchor="middle">CLOSED</text>
+          <text x="298" y="12" fill="#38bdf8" font-size="9" font-weight="900" text-anchor="middle">FM 1</text>
+          <text id="fm1SvgLabel" x="298" y="67" fill="#64748b" font-size="8.8" font-weight="900" text-anchor="middle">OFF</text>
+
+          <!-- ZONE 2 SOLENOID VALVE (x=212, y=122) -->
+          <g id="z2ValveGroup">
+            <circle id="z2GlowCircle" cx="212" cy="122" r="19" fill="rgba(232,121,249,.18)" opacity="0"/>
+            <rect x="199" y="110" width="26" height="24" rx="6" fill="#0d1729" stroke="#334155" stroke-width="2.5"/>
+            <line x1="212" y1="110" x2="212" y2="101" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>
+            <rect id="z2HandleBar" x="203" y="98" width="18" height="4.5" rx="2" fill="#64748b"/>
+            <line id="z2GateLine" x1="212" y1="114" x2="212" y2="130" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <text x="212" y="92" fill="#e879f9" font-size="9" font-weight="900" text-anchor="middle">Z2 VALVE</text>
+          <text id="z2SvgLabel" x="212" y="147" fill="#64748b" font-size="8.8" font-weight="900" text-anchor="middle">CLOSED</text>
+
+          <!-- ZONE 2 FLOW METER FM2 (x=298, y=122) -->
+          <g id="fm2Group">
+            <circle id="fm2GlowCircle" cx="298" cy="122" r="19" fill="rgba(244,114,182,.22)" opacity="0"/>
+            <rect id="fm2Box" x="283" y="107" width="30" height="30" rx="8" fill="#0d1729" stroke="#334155" stroke-width="2.3"/>
+            <circle cx="298" cy="122" r="10.5" fill="#060a12" stroke="#3b1d4a" stroke-width="1.4"/>
+            <g id="fm2RotorGroup">
+              <circle cx="298" cy="122" r="2.2" fill="#f472b6"/>
+              <line id="fm2Blade1" x1="298" y1="113.5" x2="298" y2="130.5" stroke="#64748b" stroke-width="2.3" stroke-linecap="round"/>
+              <line id="fm2Blade2" x1="289.5" y1="122" x2="306.5" y2="122" stroke="#64748b" stroke-width="2.3" stroke-linecap="round"/>
+              <line id="fm2Blade3" x1="292" y1="116" x2="304" y2="128" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+              <line id="fm2Blade4" x1="304" y1="116" x2="292" y2="128" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+            </g>
+          </g>
+          <text x="298" y="92" fill="#f472b6" font-size="9" font-weight="900" text-anchor="middle">FM 2</text>
+          <text id="fm2SvgLabel" x="298" y="147" fill="#64748b" font-size="8.8" font-weight="900" text-anchor="middle">OFF</text>
         </svg>
 
         <div class="equip-badges">
@@ -885,6 +936,16 @@
           <div class="eq-pill" id="eqPillZ2">
             <span class="eq-name">Z2 VALVE</span>
             <span class="eq-st" id="eqStZ2">CLOSED</span>
+          </div>
+        </div>
+        <div class="equip-badges-fm">
+          <div class="eq-pill" id="eqPillFm1">
+            <span class="eq-name">FLOW METER 1</span>
+            <span class="eq-st" id="eqStFm1">OFF</span>
+          </div>
+          <div class="eq-pill" id="eqPillFm2">
+            <span class="eq-name">FLOW METER 2</span>
+            <span class="eq-st" id="eqStFm2">OFF</span>
           </div>
         </div>
       </div>
@@ -1273,13 +1334,14 @@ let manualActive = false;
 let manualModeLabel = "";
 let manualLiveSec = 0;
 let manualTickInterval = null;
+let manualHoldUntil = 0;
 let sudonBeepTimer = null;
 let lastAutoTickAt = 0;
 let prevLitresTotal = null;
 let prevL1 = null;
 let prevL2 = null;
 
-let equipState = { pump: false, z1: false, z2: false, dry: false };
+let equipState = { pump: false, z1: false, z2: false, fm1: false, fm2: false, dry: false };
 
 let controllerLocation = { lat: null, lon: null, acc: null, updatedAt: null };
 let pinnedCoord = { lat: null, lon: null };
@@ -1326,6 +1388,7 @@ function renderFmButtons() {
     b2.className = "tog-btn lockable-control " + (fm2On ? "tog-on" : "tog-off");
     b2.disabled = !pageUnlocked.control;
   }
+  renderEquipmentAnimation();
 }
 
 async function toggleFlowMeter(zoneNum) {
@@ -1844,6 +1907,8 @@ async function saveManualCoordinatesToDb() {
 
 function renderEquipmentAnimation() {
   const { pump, z1, z2, dry } = equipState;
+  const fm1Enabled = Boolean(latestSettings.fm1);
+  const fm2Enabled = Boolean(latestSettings.fm2);
 
   const stage = document.getElementById("animStage");
   const stateChip = document.getElementById("animStateChip");
@@ -1868,18 +1933,36 @@ function renderEquipmentAnimation() {
   const z2Lbl = document.getElementById("z2SvgLabel");
   const z2Flow = document.getElementById("pipeZ2Flow");
 
+  const fm1Box = document.getElementById("fm1Box");
+  const fm1Glow = document.getElementById("fm1GlowCircle");
+  const fm1Rotor = document.getElementById("fm1RotorGroup");
+  const fm1Lbl = document.getElementById("fm1SvgLabel");
+
+  const fm2Box = document.getElementById("fm2Box");
+  const fm2Glow = document.getElementById("fm2GlowCircle");
+  const fm2Rotor = document.getElementById("fm2RotorGroup");
+  const fm2Lbl = document.getElementById("fm2SvgLabel");
+
   const pillPump = document.getElementById("eqPillPump");
   const stPump = document.getElementById("eqStPump");
   const pillZ1 = document.getElementById("eqPillZ1");
   const stZ1 = document.getElementById("eqStZ1");
   const pillZ2 = document.getElementById("eqPillZ2");
   const stZ2 = document.getElementById("eqStZ2");
+  const pillFm1 = document.getElementById("eqPillFm1");
+  const stFm1 = document.getElementById("eqStFm1");
+  const pillFm2 = document.getElementById("eqPillFm2");
+  const stFm2 = document.getElementById("eqStFm2");
 
-  [pillPump, pillZ1, pillZ2].forEach(p => {
+  [pillPump, pillZ1, pillZ2, pillFm1, pillFm2].forEach(p => {
     if (p) p.className = "eq-pill" + (dry ? " dry-st" : "");
   });
   pumpImp?.classList.remove("impeller-spin");
   pumpGlow?.classList.remove("pump-halo");
+  fm1Rotor?.classList.remove("fm-turbine-spin");
+  fm1Glow?.classList.remove("pump-halo");
+  fm2Rotor?.classList.remove("fm-turbine-spin");
+  fm2Glow?.classList.remove("pump-halo");
   mainFlow?.classList.remove("flow-line-anim");
   manFlow?.classList.remove("flow-line-anim");
   z1Flow?.classList.remove("flow-line-anim");
@@ -1888,6 +1971,8 @@ function renderEquipmentAnimation() {
   const pumpOn = Boolean(pump && !dry);
   const z1Open = Boolean(z1 && !dry);
   const z2Open = Boolean(z2 && !dry);
+  const fm1Spinning = Boolean(pumpOn && z1Open && fm1Enabled);
+  const fm2Spinning = Boolean(pumpOn && z2Open && fm2Enabled);
 
   if (pumpOn) {
     if (pumpBody) {
@@ -1931,18 +2016,19 @@ function renderEquipmentAnimation() {
     if (stPump) stPump.textContent = dry ? "DRY!" : "OFF";
   }
 
+  // Z1 VALVE (x=212, y=42)
   if (z1Open) {
     if (z1Glow) z1Glow.setAttribute("opacity", "1");
     if (z1Handle) {
       z1Handle.setAttribute("fill", "#00e676");
-      z1Handle.setAttribute("x", "238");
+      z1Handle.setAttribute("x", "200");
       z1Handle.setAttribute("width", "24");
     }
     if (z1Gate) {
-      z1Gate.setAttribute("x1", "242");
-      z1Gate.setAttribute("y1", "40");
-      z1Gate.setAttribute("x2", "258");
-      z1Gate.setAttribute("y2", "40");
+      z1Gate.setAttribute("x1", "204");
+      z1Gate.setAttribute("y1", "42");
+      z1Gate.setAttribute("x2", "220");
+      z1Gate.setAttribute("y2", "42");
       z1Gate.setAttribute("stroke", "#00e676");
     }
     if (z1Lbl) {
@@ -1959,14 +2045,14 @@ function renderEquipmentAnimation() {
     if (z1Glow) z1Glow.setAttribute("opacity", "0");
     if (z1Handle) {
       z1Handle.setAttribute("fill", dry ? "#ff5252" : "#64748b");
-      z1Handle.setAttribute("x", "241");
+      z1Handle.setAttribute("x", "203");
       z1Handle.setAttribute("width", "18");
     }
     if (z1Gate) {
-      z1Gate.setAttribute("x1", "250");
-      z1Gate.setAttribute("y1", "32");
-      z1Gate.setAttribute("x2", "250");
-      z1Gate.setAttribute("y2", "48");
+      z1Gate.setAttribute("x1", "212");
+      z1Gate.setAttribute("y1", "34");
+      z1Gate.setAttribute("x2", "212");
+      z1Gate.setAttribute("y2", "50");
       z1Gate.setAttribute("stroke", dry ? "#ff5252" : "#64748b");
     }
     if (z1Lbl) {
@@ -1977,18 +2063,19 @@ function renderEquipmentAnimation() {
     if (stZ1) stZ1.textContent = dry ? "OFF" : "CLOSED";
   }
 
+  // Z2 VALVE (x=212, y=122)
   if (z2Open) {
     if (z2Glow) z2Glow.setAttribute("opacity", "1");
     if (z2Handle) {
       z2Handle.setAttribute("fill", "#e879f9");
-      z2Handle.setAttribute("x", "238");
+      z2Handle.setAttribute("x", "200");
       z2Handle.setAttribute("width", "24");
     }
     if (z2Gate) {
-      z2Gate.setAttribute("x1", "242");
-      z2Gate.setAttribute("y1", "112");
-      z2Gate.setAttribute("x2", "258");
-      z2Gate.setAttribute("y2", "112");
+      z2Gate.setAttribute("x1", "204");
+      z2Gate.setAttribute("y1", "122");
+      z2Gate.setAttribute("x2", "220");
+      z2Gate.setAttribute("y2", "122");
       z2Gate.setAttribute("stroke", "#e879f9");
     }
     if (z2Lbl) {
@@ -2005,14 +2092,14 @@ function renderEquipmentAnimation() {
     if (z2Glow) z2Glow.setAttribute("opacity", "0");
     if (z2Handle) {
       z2Handle.setAttribute("fill", dry ? "#ff5252" : "#64748b");
-      z2Handle.setAttribute("x", "241");
+      z2Handle.setAttribute("x", "203");
       z2Handle.setAttribute("width", "18");
     }
     if (z2Gate) {
-      z2Gate.setAttribute("x1", "250");
-      z2Gate.setAttribute("y1", "104");
-      z2Gate.setAttribute("x2", "250");
-      z2Gate.setAttribute("y2", "120");
+      z2Gate.setAttribute("x1", "212");
+      z2Gate.setAttribute("y1", "114");
+      z2Gate.setAttribute("x2", "212");
+      z2Gate.setAttribute("y2", "130");
       z2Gate.setAttribute("stroke", dry ? "#ff5252" : "#64748b");
     }
     if (z2Lbl) {
@@ -2021,6 +2108,74 @@ function renderEquipmentAnimation() {
     }
     if (z2Flow) z2Flow.setAttribute("opacity", "0");
     if (stZ2) stZ2.textContent = dry ? "OFF" : "CLOSED";
+  }
+
+  // FLOW METER 1 (FM1)
+  const fm1Blades = ["fm1Blade1", "fm1Blade2", "fm1Blade3", "fm1Blade4"].map(id => document.getElementById(id));
+  if (fm1Spinning) {
+    if (fm1Box) {
+      fm1Box.setAttribute("stroke", "#38bdf8");
+      fm1Box.setAttribute("fill", "#0b243b");
+    }
+    if (fm1Glow) {
+      fm1Glow.setAttribute("opacity", "1");
+      fm1Glow.classList.add("pump-halo");
+    }
+    if (fm1Rotor) fm1Rotor.classList.add("fm-turbine-spin");
+    fm1Blades.forEach(b => b && b.setAttribute("stroke", "#38bdf8"));
+    if (fm1Lbl) {
+      fm1Lbl.textContent = "FLOWING";
+      fm1Lbl.setAttribute("fill", "#38bdf8");
+    }
+    if (pillFm1) pillFm1.classList.add("on-fm1");
+    if (stFm1) stFm1.textContent = "SPINNING";
+  } else {
+    if (fm1Box) {
+      fm1Box.setAttribute("stroke", fm1Enabled ? "#0284c7" : "#334155");
+      fm1Box.setAttribute("fill", "#0d1729");
+    }
+    if (fm1Glow) fm1Glow.setAttribute("opacity", "0");
+    fm1Blades.forEach(b => b && b.setAttribute("stroke", fm1Enabled ? "#7dd3fc" : "#475569"));
+    if (fm1Lbl) {
+      fm1Lbl.textContent = fm1Enabled ? "READY" : "BYPASS";
+      fm1Lbl.setAttribute("fill", fm1Enabled ? "#7dd3fc" : "#64748b");
+    }
+    if (fm1Enabled && pillFm1 && !dry) pillFm1.classList.add("on-fm1");
+    if (stFm1) stFm1.textContent = fm1Enabled ? "ON (IDLE)" : "OFF";
+  }
+
+  // FLOW METER 2 (FM2)
+  const fm2Blades = ["fm2Blade1", "fm2Blade2", "fm2Blade3", "fm2Blade4"].map(id => document.getElementById(id));
+  if (fm2Spinning) {
+    if (fm2Box) {
+      fm2Box.setAttribute("stroke", "#f472b6");
+      fm2Box.setAttribute("fill", "#271036");
+    }
+    if (fm2Glow) {
+      fm2Glow.setAttribute("opacity", "1");
+      fm2Glow.classList.add("pump-halo");
+    }
+    if (fm2Rotor) fm2Rotor.classList.add("fm-turbine-spin");
+    fm2Blades.forEach(b => b && b.setAttribute("stroke", "#f472b6"));
+    if (fm2Lbl) {
+      fm2Lbl.textContent = "FLOWING";
+      fm2Lbl.setAttribute("fill", "#f472b6");
+    }
+    if (pillFm2) pillFm2.classList.add("on-fm2");
+    if (stFm2) stFm2.textContent = "SPINNING";
+  } else {
+    if (fm2Box) {
+      fm2Box.setAttribute("stroke", fm2Enabled ? "#c026d3" : "#334155");
+      fm2Box.setAttribute("fill", "#0d1729");
+    }
+    if (fm2Glow) fm2Glow.setAttribute("opacity", "0");
+    fm2Blades.forEach(b => b && b.setAttribute("stroke", fm2Enabled ? "#f9a8d4" : "#475569"));
+    if (fm2Lbl) {
+      fm2Lbl.textContent = fm2Enabled ? "READY" : "BYPASS";
+      fm2Lbl.setAttribute("fill", fm2Enabled ? "#f9a8d4" : "#64748b");
+    }
+    if (fm2Enabled && pillFm2 && !dry) pillFm2.classList.add("on-fm2");
+    if (stFm2) stFm2.textContent = fm2Enabled ? "ON (IDLE)" : "OFF";
   }
 
   if (stateChip) {
@@ -2035,6 +2190,8 @@ function renderEquipmentAnimation() {
       if (pumpOn) parts.push("PUMP");
       if (z1Open) parts.push("Z1");
       if (z2Open) parts.push("Z2");
+      if (fm1Spinning) parts.push("FM1");
+      if (fm2Spinning) parts.push("FM2");
       stateChip.textContent = parts.join(" + ") + " ON";
       stateChip.className = "chip run";
     }
@@ -2056,7 +2213,7 @@ function setEquipmentState({ pump, z1, z2, dry }) {
 }
 
 function stopAllEquipmentAnimation(isDryStop = false) {
-  equipState = { pump: false, z1: false, z2: false, dry: Boolean(isDryStop) };
+  equipState = { pump: false, z1: false, z2: false, fm1: false, fm2: false, dry: Boolean(isDryStop) };
   renderEquipmentAnimation();
 }
 
@@ -2069,7 +2226,7 @@ function applyManualValveAnimationForMode(modeLabel) {
   } else if (m === "BOTH" || m === "START") {
     setEquipmentState({ pump: true, z1: true, z2: true, dry: false });
   } else {
-    setEquipmentState({ pump: true, z1: false, z2: false, dry: false });
+    setEquipmentState({ pump: true, z1: true, z2: true, dry: false });
   }
 }
 
@@ -2139,17 +2296,20 @@ function updateManualUiBanner() {
 }
 
 function startManualPumpSession(modeLabel) {
-  const nextLabel = modeLabel || manualModeLabel || "MANUAL";
+  const nextLabel = modeLabel || manualModeLabel || "BOTH";
+  manualHoldUntil = Date.now() + 7000;
   applyManualValveAnimationForMode(nextLabel);
 
   if (manualActive) {
     if (modeLabel) manualModeLabel = modeLabel;
+    applyManualValveAnimationForMode(manualModeLabel);
     updateManualUiBanner();
     return;
   }
   manualActive = true;
   manualModeLabel = nextLabel;
   manualLiveSec = 0;
+  applyManualValveAnimationForMode(manualModeLabel);
   updateManualUiBanner();
   startSudonBeepLoop();
 
@@ -2163,6 +2323,7 @@ function startManualPumpSession(modeLabel) {
 }
 
 function stopManualPumpSession() {
+  manualHoldUntil = 0;
   if (!manualActive && !manualTickInterval && !sudonBeepTimer) {
     updateManualUiBanner();
     return;
@@ -2971,9 +3132,10 @@ async function fetchStatus() {
     prevL1 = l1;
     prevL2 = l2;
 
-    const st = d.status ? String(d.status) : "";
-    const isDry = (st === "DRY!");
-    const isFmOff = (st === "FM OFF" || Boolean(d.fmOffAlert));
+    const st = d.status ? String(d.status).trim() : "";
+    const stUpper = st.toUpperCase();
+    const isDry = (stUpper === "DRY!");
+    const isFmOff = (stUpper === "FM OFF" || Boolean(d.fmOffAlert));
     const modeChip = document.getElementById("modeChip");
 
     if (isDry) {
@@ -2994,11 +3156,23 @@ async function fetchStatus() {
 
       const serverSaysManual = Boolean(d.manual || d.man || /man/i.test(st));
       const serverSaysAuto = Boolean(d.auto || /auto|sch/i.test(st));
+      const isExplicitStop = (stUpper === "STOP" || stUpper === "STOPPED");
+      const isIdleToken = (stUpper === "IDLE" || stUpper === "OFF" || stUpper === "RDY");
 
-      if (st === "STOP" || st === "IDLE" || st === "OFF" || st === "RDY") {
-        if (manualActive && !d.watering) stopManualPumpSession();
-        if (!d.watering) stopAllEquipmentAnimation(false);
-      } else if (serverSaysManual && !manualActive) {
+      if (isExplicitStop) {
+        stopManualPumpSession();
+        stopAllEquipmentAnimation(false);
+      } else if (manualActive) {
+        // Keep manual pump + selected valve(s) open unless server explicitly reports watering=false AFTER grace period
+        if (nowMs > manualHoldUntil && d.watering === false && !serverSaysManual) {
+          stopManualPumpSession();
+          stopAllEquipmentAnimation(false);
+        } else {
+          applyManualValveAnimationForMode(manualModeLabel);
+        }
+      } else if (isIdleToken && !d.watering && !flowIncreased) {
+        stopAllEquipmentAnimation(false);
+      } else if (serverSaysManual) {
         const manSub = /z1|1/i.test(st) ? "ZONE 1" : (/z2|2/i.test(st) ? "ZONE 2" : "BOTH");
         startManualPumpSession(manSub);
       } else {
@@ -3011,13 +3185,12 @@ async function fetchStatus() {
         const inferredZ2 = z2FlowInc || /\bz2\b|zone\s*2|\b2\b/.test(zoneHint);
 
         if (hasPumpField || hasZ1Field || hasZ2Field) {
-          const pOn = Boolean(d.pump ?? d.p ?? d.watering ?? (st === "RUN" || flowIncreased));
-          const v1On = Boolean(d.v1 ?? d.z1Valve ?? d.z1On ?? (pOn && inferredZ1));
-          const v2On = Boolean(d.v2 ?? d.z2Valve ?? d.z2On ?? (pOn && inferredZ2));
+          const pOn = Boolean(d.pump ?? d.p ?? d.watering ?? (stUpper === "RUN" || flowIncreased));
+          const bothZones = /both|all/.test(zoneHint) || (inferredZ1 && inferredZ2);
+          const v1On = Boolean(d.v1 ?? d.z1Valve ?? d.z1On ?? (pOn && (bothZones || inferredZ1 || !inferredZ2)));
+          const v2On = Boolean(d.v2 ?? d.z2Valve ?? d.z2On ?? (pOn && (bothZones || inferredZ2)));
           setEquipmentState({ pump: pOn, z1: v1On, z2: v2On, dry: false });
-        } else if (manualActive) {
-          applyManualValveAnimationForMode(manualModeLabel);
-        } else if (st === "RUN" || serverSaysAuto || flowIncreased) {
+        } else if (stUpper === "RUN" || serverSaysAuto || flowIncreased) {
           const bothZones = /both|all/.test(zoneHint) || (inferredZ1 && inferredZ2);
           setEquipmentState({
             pump: true,
@@ -3030,7 +3203,7 @@ async function fetchStatus() {
         }
       }
 
-      if (!manualActive && (st === "RUN" || serverSaysAuto || flowIncreased)) {
+      if (!manualActive && (stUpper === "RUN" || serverSaysAuto || flowIncreased)) {
         const elapsedSec = lastAutoTickAt > 0
           ? Math.min(6, Math.max(1, Math.round((nowMs - lastAutoTickAt) / 1000)))
           : 2;
@@ -3046,7 +3219,7 @@ async function fetchStatus() {
           modeChip.className = "chip man";
         } else if (st) {
           modeChip.innerText = st;
-          modeChip.className = "chip" + (st === "RUN" ? " run" : "");
+          modeChip.className = "chip" + (stUpper === "RUN" ? " run" : "");
         }
       }
     }
