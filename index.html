@@ -1012,12 +1012,20 @@
         </div>
       </div>
       <div class="row">
-        <label>Flow Cal Z1 / Z2</label>
+        <label>Flow Cal Z1 / Z2 (Pulses/L)</label>
         <div>
-          <input id="c1" class="lockable-schedule" type="number" step="0.1" style="width:62px" disabled>
-          <input id="c2" class="lockable-schedule" type="number" step="0.1" style="width:62px" disabled>
+          <input id="c1" class="lockable-schedule" type="number" step="0.1" style="width:68px" disabled>
+          <input id="c2" class="lockable-schedule" type="number" step="0.1" style="width:68px" disabled>
         </div>
       </div>
+      <div class="row">
+        <label>Actual Jar Litres (Z1 / Z2)</label>
+        <div>
+          <input id="actualL1" class="lockable-schedule" type="number" step="0.01" placeholder="Z1 L" style="width:68px" disabled>
+          <input id="actualL2" class="lockable-schedule" type="number" step="0.01" placeholder="Z2 L" style="width:68px" disabled>
+        </div>
+      </div>
+      <button type="button" class="b-ghost lockable-schedule" onclick="autoCalcFlowCal()" disabled>Auto Calc c1 / c2 from Litres</button>
       <button class="b-cyan lockable-schedule" id="saveSchedBtn" onclick="saveSchedule()" disabled>Save Schedule &amp; Cal</button>
     </div>
   </section>
@@ -1323,6 +1331,7 @@ let justSavedUntil = 0;
 let fmToggleBusy = false;
 let lastSettingsSig = "";
 let rtcDefaultsFilled = false;
+let autoRtcSyncedThisSession = false;
 let msgTimer = null;
 let railOpen = false;
 let activePageId = "pageZones";
@@ -1375,7 +1384,7 @@ const pageUnlocked = {
   location: false
 };
 let latestSettings = {
-  s1h: 6, s1m: 15, s2h: 16, s2m: 5, c1: 7.5, c2: 7.5,
+  s1h: 6, s1m: 15, s2h: 16, s2m: 5, c1: 450.0, c2: 450.0,
   fm1: false, fm2: false,
   z1_0: 1000, z1_1: 500, z1_2: 0, z1_3: 0, z1_4: 0,
   z2_0: 1000, z2_1: 500, z2_2: 0, z2_3: 0, z2_4: 0,
@@ -3144,7 +3153,7 @@ function applySettingsToUi(src, forceFill = false) {
   });
 
   lastSettingsSig = sig;
-  setDiag(`Sync -> FM1=${latestSettings.fm1 ? "ON" : "OFF"} FM2=${latestSettings.fm2 ? "ON" : "OFF"} z1=[${latestSettings.z1_0},${latestSettings.z1_1},${latestSettings.z1_2},${latestSettings.z1_3},${latestSettings.z1_4}]`);
+  setDiag(`Sync -> FM1=${latestSettings.fm1 ? "ON" : "OFF"} FM2=${latestSettings.fm2 ? "ON" : "OFF"} c1=${latestSettings.c1} c2=${latestSettings.c2}`);
 }
 
 async function sendCmd(cmd) {
@@ -3395,6 +3404,38 @@ function readNumOrFallback(id, fallbackVal) {
   return Number.isFinite(n) ? n : fallbackVal;
 }
 
+function autoCalcFlowCal() {
+  if (!pageUnlocked.schedule) {
+    showMsg("Unlock SCHEDULE first", true);
+    return;
+  }
+  const dispL1 = parseFloat(document.getElementById("l1Val")?.innerText) || 0;
+  const dispL2 = parseFloat(document.getElementById("l2Val")?.innerText) || 0;
+  const actL1 = parseFloat(document.getElementById("actualL1")?.value) || 0;
+  const actL2 = parseFloat(document.getElementById("actualL2")?.value) || 0;
+
+  let updatedAny = false;
+  if (actL1 > 0 && dispL1 > 0) {
+    const oldC1 = readNumOrFallback("c1", latestSettings.c1 || 450);
+    const newC1 = Math.max(1.0, Math.min(5000.0, Number((oldC1 * (dispL1 / actL1)).toFixed(1))));
+    document.getElementById("c1").value = newC1;
+    editing.add("c1");
+    updatedAny = true;
+  }
+  if (actL2 > 0 && dispL2 > 0) {
+    const oldC2 = readNumOrFallback("c2", latestSettings.c2 || 450);
+    const newC2 = Math.max(1.0, Math.min(5000.0, Number((oldC2 * (dispL2 / actL2)).toFixed(1))));
+    document.getElementById("c2").value = newC2;
+    editing.add("c2");
+    updatedAny = true;
+  }
+  if (updatedAny) {
+    showMsg("Calculated c1/c2 — tap Save Schedule & Cal");
+  } else {
+    showMsg("Enter actual jar litres (>0) and ensure Used litres > 0", true);
+  }
+}
+
 async function patchSettings(payload, btnId, okText) {
   const btn = document.getElementById(btnId);
   if (btn) btn.disabled = true;
@@ -3449,8 +3490,8 @@ async function saveSchedule() {
     s1m: Math.max(0, Math.min(59, Math.trunc(readNumOrFallback("s1m", latestSettings.s1m)))),
     s2h: Math.max(0, Math.min(23, Math.trunc(readNumOrFallback("s2h", latestSettings.s2h)))),
     s2m: Math.max(0, Math.min(59, Math.trunc(readNumOrFallback("s2m", latestSettings.s2m)))),
-    c1: Math.max(0.5, Math.min(30, Number(readNumOrFallback("c1", latestSettings.c1).toFixed(1)))),
-    c2: Math.max(0.5, Math.min(30, Number(readNumOrFallback("c2", latestSettings.c2).toFixed(1))))
+    c1: Math.max(1.0, Math.min(5000.0, Number(readNumOrFallback("c1", latestSettings.c1).toFixed(1)))),
+    c2: Math.max(1.0, Math.min(5000.0, Number(readNumOrFallback("c2", latestSettings.c2).toFixed(1))))
   }, "saveSchedBtn", "Schedule & Cal saved!");
   applyPageLockState("schedule");
 }
@@ -3533,6 +3574,27 @@ async function syncPhoneRtc() {
   applyPageLockState("rtc");
 }
 
+async function autoSyncCurrentTimeOnce() {
+  if (autoRtcSyncedThisSession) return;
+  if (!isOnline()) return;
+
+  const n = new Date();
+  fillRtcInputsFromPhone();
+  autoRtcSyncedThisSession = true;
+
+  await pushRtcTime(
+    n.getFullYear(),
+    n.getMonth() + 1,
+    n.getDate(),
+    n.getHours(),
+    n.getMinutes(),
+    n.getSeconds(),
+    "syncRtcBtn",
+    "Auto-synced current date & time!"
+  );
+  applyPageLockState("rtc");
+}
+
 async function saveWifiCreds() {
   if (!pageUnlocked.wifi) return;
   const ssid = document.getElementById("wifiSsid").value.trim();
@@ -3565,6 +3627,7 @@ setInterval(updatePill, 1000);
 setInterval(fetchStatus, 2000);
 setInterval(() => fetchSettings(false), 3000);
 setInterval(fetchControllerLocationFromDb, 5000);
+setInterval(autoSyncCurrentTimeOnce, 3000);
 fetchStatus();
 fetchSettings(true);
 fetchControllerLocationFromDb();
