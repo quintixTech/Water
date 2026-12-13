@@ -1318,6 +1318,7 @@ const DRY_AUTO_STOP_MS = 5000;
 const FM_OFF_AUTO_STOP_MS = 5000;
 const DRY_STATUS_TIMEOUT_MS = 10000;
 const HISTORY_STORAGE_KEY = "quantix_irrigation_history_v2";
+const LITRES_LAST_KEY = "quantix_irrigation_litres_last_v1";
 const SCHED_IDS = ["s1h", "s1m", "s2h", "s2m", "c1", "c2"];
 const BAND_IDS = [
   "z1_0", "z1_1", "z1_2", "z1_3", "z1_4",
@@ -1348,6 +1349,8 @@ let dryAutoStopFired = false;
 let fmOffAutoStopTimer = null;
 let fmOffAutoStopFired = false;
 let lastTargetDonePopupAt = 0;
+let targetDoneNoticeShown = false;
+let targetDonePopupShown = false;
 
 let manualActive = false;
 let manualModeLabel = "";
@@ -1365,6 +1368,7 @@ let equipState = { pump: false, z1: false, z2: false, fm1: false, fm2: false, dr
 let controllerLocation = { lat: null, lon: null, acc: null, updatedAt: null };
 let pinnedCoord = { lat: null, lon: null };
 let lastWeatherCoordsKey = "";
+let weatherRetryAfter = 0;
 let leafletMap = null;
 let leafletMarker = null;
 let currentBaseTileLayer = null;
@@ -1391,6 +1395,10 @@ let latestSettings = {
   wifiSsid: "", wifiPass: ""
 };
 const editing = new Set();
+
+function escapeHtml(v) {
+  return String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
 
 function renderFmButtons() {
   const b1 = document.getElementById("fm1ToggleBtn");
@@ -1446,7 +1454,7 @@ function applyTileLayerToMap() {
 
   const gType = mapLayerStyle === "street" ? "m" : (mapLayerStyle === "hybrid" ? "y" : "s");
 
-  currentBaseTileLayer = L.tileLayer(
+  const googleLayer = L.tileLayer(
     `https://mt{s}.google.com/vt/lyrs=${gType}&hl=en&x={x}&y={y}&z={z}`,
     {
       subdomains: ["0", "1", "2", "3"],
@@ -1454,10 +1462,12 @@ function applyTileLayerToMap() {
       attribution: "&copy; Google Maps"
     }
   ).addTo(leafletMap);
+  currentBaseTileLayer = googleLayer;
 
-  currentBaseTileLayer.on("tileerror", () => {
-    if (leafletMap && currentBaseTileLayer) {
-      leafletMap.removeLayer(currentBaseTileLayer);
+  googleLayer.on("tileerror", () => {
+    // ignore late errors from a layer that is no longer the active one
+    if (leafletMap && currentBaseTileLayer === googleLayer) {
+      leafletMap.removeLayer(googleLayer);
       currentBaseTileLayer = L.tileLayer(
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         { maxZoom: 19, attribution: "&copy; Esri" }
@@ -1614,7 +1624,7 @@ async function searchPlaceOnMap() {
   if (btn) btn.disabled = true;
   if (resultsEl) {
     resultsEl.className = "search-results show";
-    resultsEl.innerHTML = `<div class="search-item">Searching "${query}"...</div>`;
+    resultsEl.innerHTML = `<div class="search-item">Searching "${escapeHtml(query)}"...</div>`;
   }
 
   try {
@@ -1638,8 +1648,8 @@ async function searchPlaceOnMap() {
     if (resultsEl) {
       resultsEl.innerHTML = list.map((item, idx) => `
         <div class="search-item" data-idx="${idx}">
-          <b>${item.title}</b>
-          <span>${item.subtitle ? item.subtitle + " · " : ""}Lon ${item.lon.toFixed(4)}, Lat ${item.lat.toFixed(4)}</span>
+          <b>${escapeHtml(item.title)}</b>
+          <span>${item.subtitle ? escapeHtml(item.subtitle) + " · " : ""}Lon ${item.lon.toFixed(4)}, Lat ${item.lat.toFixed(4)}</span>
         </div>
       `).join("");
 
@@ -1655,7 +1665,7 @@ async function searchPlaceOnMap() {
       });
     }
   } catch (e) {
-    if (resultsEl) resultsEl.innerHTML = `<div class="search-item">Search error: ${e.message}</div>`;
+    if (resultsEl) resultsEl.innerHTML = `<div class="search-item">Search error: ${escapeHtml(e.message)}</div>`;
   } finally {
     if (btn && pageUnlocked.location) btn.disabled = false;
   }
@@ -1766,15 +1776,22 @@ async function fetchWeatherFromCoords(lat, lon, force = false) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
   const key = `${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`;
   if (!force && key === lastWeatherCoordsKey) return;
+  if (!force && Date.now() < weatherRetryAfter) return;
   lastWeatherCoordsKey = key;
+  // on failure forget the key so a later poll retries (at most every 30 s)
+  const weatherFailed = () => {
+    if (lastWeatherCoordsKey === key) lastWeatherCoordsKey = "";
+    weatherRetryAfter = Date.now() + 30000;
+  };
 
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,relative_humidity_2m,rain,weather_code,wind_speed_10m&timezone=auto`;
     const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return;
+    if (!res.ok) { weatherFailed(); return; }
     const data = await res.json();
     const cur = data?.current;
-    if (!cur) return;
+    if (!cur) { weatherFailed(); return; }
+    weatherRetryAfter = 0;
 
     const tempEl = document.getElementById("wTempVal");
     const condEl = document.getElementById("wCondText");
@@ -1789,7 +1806,9 @@ async function fetchWeatherFromCoords(lat, lon, force = false) {
     if (rainEl && cur.rain !== undefined) rainEl.textContent = `${Number(cur.rain).toFixed(1)} mm`;
 
     updateWeatherAnimation(cur.weather_code, cur.rain, cur.wind_speed_10m);
-  } catch (e) {}
+  } catch (e) {
+    weatherFailed();
+  }
 }
 
 async function fetchControllerLocationFromDb() {
@@ -1812,7 +1831,11 @@ async function fetchControllerLocationFromDb() {
         updatedAt: d.updatedAt || null
       };
       renderLocationDisplay();
-      if (leafletMap && (!leafletMarker || !pageUnlocked.location)) {
+      // re-centre only when the saved location differs from the current pin
+      // (otherwise the map jumps back to it on every 5 s poll)
+      const samePin = Number.isFinite(pinnedCoord.lat) && Number.isFinite(pinnedCoord.lon) &&
+        Math.abs(pinnedCoord.lat - lat) < 0.000001 && Math.abs(pinnedCoord.lon - lon) < 0.000001;
+      if (leafletMap && (!leafletMarker || (!pageUnlocked.location && !samePin))) {
         placePinOnMap(lat, lon, true);
       }
       await fetchWeatherFromCoords(lat, lon, false);
@@ -1891,15 +1914,20 @@ async function fetchAndSaveControllerLocation() {
   showMsg("Fetching location...");
 
   try {
+    let pos = null;
     try {
-      const pos = await tryBrowserGeoOnce({
+      pos = await tryBrowserGeoOnce({
         enableHighAccuracy: false,
         timeout: 6000,
         maximumAge: 120000
       });
+    } catch (geoErr) {}
+
+    if (pos) {
+      // a DB write error must not fall through to the (less accurate) IP location
       await writeLocationToDb(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, "GPS/NET");
       return;
-    } catch (geoErr) {}
+    }
 
     showMsg("Browser GPS blocked/timed out, using IP location...");
     const ipLoc = await tryIpLocationFallback();
@@ -1918,7 +1946,8 @@ async function saveManualCoordinatesToDb() {
   const lonRaw = document.getElementById("manualLonInput")?.value;
   const lat = Number(latRaw);
   const lon = Number(lonRaw);
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+  if (String(latRaw ?? "").trim() === "" || String(lonRaw ?? "").trim() === "" ||
+      !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
     showMsg("Enter valid Latitude (-90..90) and Longitude (-180..180)", true);
     return;
   }
@@ -2500,21 +2529,41 @@ function loadHistoryStore() {
   }
 }
 
+// The ESP reports a running litre total (it restarts from 0 after a reboot or
+// "Reset Total Litres"), so the daily history must add only the increase since
+// the previous reading instead of storing the running total itself.
+function takeLitresDelta(l1, l2) {
+  const cur1 = Number(l1) || 0;
+  const cur2 = Number(l2) || 0;
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem(LITRES_LAST_KEY) || "null"); } catch (e) {}
+  try { localStorage.setItem(LITRES_LAST_KEY, JSON.stringify({ l1: cur1, l2: cur2 })); } catch (e) {}
+  if (!last || !Number.isFinite(last.l1) || !Number.isFinite(last.l2)) return { d1: 0, d2: 0 };
+  return {
+    d1: cur1 >= last.l1 ? cur1 - last.l1 : cur1,
+    d2: cur2 >= last.l2 ? cur2 - last.l2 : cur2
+  };
+}
+
 function recordTodayHistory(m1, m2, l1, l2) {
   const today = isoDateOffset(0);
   const list = loadHistoryStore();
   const idx = list.findIndex(item => item.date === today);
+  const { d1, d2 } = takeLitresDelta(l1, l2);
   const entry = {
     date: today,
-    l1: Number(l1) || 0,
-    l2: Number(l2) || 0,
     m1: Number(m1) || 0,
     m2: Number(m2) || 0
   };
   if (idx >= 0) {
-    list[idx] = { ...list[idx], ...entry };
+    list[idx] = {
+      ...list[idx],
+      ...entry,
+      l1: Number(((Number(list[idx].l1) || 0) + d1).toFixed(3)),
+      l2: Number(((Number(list[idx].l2) || 0) + d2).toFixed(3))
+    };
   } else {
-    list.push({ ...entry, manSec: 0, autoSec: 0 });
+    list.push({ ...entry, l1: Number(d1.toFixed(3)), l2: Number(d2.toFixed(3)), manSec: 0, autoSec: 0 });
     list.sort((a, b) => a.date.localeCompare(b.date));
   }
   try {
@@ -2838,9 +2887,12 @@ function dismissDryPopup() {
 
 function showTargetDoneNotification() {
   const now = Date.now();
+  // the ESP keeps reporting TARGET DONE until it is acknowledged: notify only once per completion
+  const firstSeen = !targetDoneNoticeShown;
+  targetDoneNoticeShown = true;
   stopManualPumpSession();
   stopAllEquipmentAnimation(false);
-  showMsg("TARGET DONE: Target water fulfilled and watering completed.");
+  if (firstSeen) showMsg("TARGET DONE: Target water fulfilled and watering completed.");
 
   const modeChip = document.getElementById("modeChip");
   if (modeChip) {
@@ -2848,7 +2900,8 @@ function showTargetDoneNotification() {
     modeChip.className = "chip run";
   }
 
-  if (now - lastTargetDonePopupAt > 25000) {
+  if (!targetDonePopupShown && now - lastTargetDonePopupAt > 25000) {
+    targetDonePopupShown = true;
     lastTargetDonePopupAt = now;
     const card = document.getElementById("dryModalCard");
     const titleEl = document.getElementById("dryModalTitleText");
@@ -3259,15 +3312,20 @@ async function fetchStatus() {
     const modeChip = document.getElementById("modeChip");
 
     if (isDry || isFmOff) {
+      targetDoneNoticeShown = false;
+      targetDonePopupShown = false;
       handleAlertPopupSeen(isFmOff ? "FM OFF" : "DRY!");
       if (isFmOff) {
         setDiag("FM OFF: Flow meter is OFF in Auto mode — force-stopping in 5s.");
       }
-    } else if (isTargetDone) {
+    } else if (isTargetDone && !(manualActive && Date.now() <= manualHoldUntil)) {
+      // (a manual START that was just sent can still see the old TARGET DONE for a few seconds: ignore it)
       clearAlertAutoStopTimers();
       stopContinuousDryBeep();
       showTargetDoneNotification();
     } else {
+      targetDoneNoticeShown = false;
+      targetDonePopupShown = false;
       clearAlertAutoStopTimers();
       stopContinuousDryBeep();
 
@@ -3289,7 +3347,10 @@ async function fetchStatus() {
       } else if (isIdleToken && !d.watering && !flowIncreased) {
         stopAllEquipmentAnimation(false);
       } else if (serverSaysManual) {
-        const manSub = /z1|1/i.test(st) ? "ZONE 1" : (/z2|2/i.test(st) ? "ZONE 2" : "BOTH");
+        const zoneField = String(d.zone ?? "").toLowerCase();
+        const manSub = zoneField === "z1" ? "ZONE 1"
+          : (zoneField === "z2" ? "ZONE 2"
+          : (/z1|1/i.test(st) ? "ZONE 1" : (/z2|2/i.test(st) ? "ZONE 2" : "BOTH")));
         startManualPumpSession(manSub);
       } else {
         const hasPumpField = d.pump !== undefined || d.p !== undefined || d.watering !== undefined;
@@ -3362,11 +3423,11 @@ async function fetchStatus() {
     const wBox = document.getElementById("wifiStatusBox");
     const wChip = document.getElementById("wifiChip");
     if (d.staIP && d.staIP !== "0.0.0.0") {
-      wBox.innerHTML = `Connected to <b>${ssidDisp}</b> · IP: <b>${d.staIP}</b>`;
+      wBox.innerHTML = `Connected to <b>${escapeHtml(ssidDisp)}</b> · IP: <b>${escapeHtml(d.staIP)}</b>`;
       wChip.innerText = "CONNECTED";
       wChip.className = "chip run";
     } else {
-      wBox.innerHTML = `Saved SSID: <b>${ssidDisp}</b> · Router: <b>Disconnected</b>`;
+      wBox.innerHTML = `Saved SSID: <b>${escapeHtml(ssidDisp)}</b> · Router: <b>Disconnected</b>`;
       wChip.innerText = "STA";
       wChip.className = "chip";
     }
